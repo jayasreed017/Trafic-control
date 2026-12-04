@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Traffic Control | G0279</title>
+  <meta name="description" content="Traffic Control - a two-level traffic signal management simulation game.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <header id="topbar">
+    <div class="brand">
+      <div class="brand-light"><i class="r"></i><i class="y"></i><i class="g"></i></div>
+      <div>
+        <h1>Traffic Control</h1>
+        <span class="gid">Game ID: G0279</span>
+      </div>
+    </div>
+    <div class="level-badge">
+      <span class="lbl">LEVEL</span>
+      <span id="lvlNum" class="lvl-num">1</span>
+      <span id="lvlName" class="lvl-name">City Training Junction</span>
+    </div>
+    <div class="top-buttons">
+      <button id="btnPause" class="btn small" title="Pause / resume (P)">Pause</button>
+      <button id="btnRestart" class="btn small" title="Restart level (R)">Restart</button>
+      <button id="btnSound" class="btn small" title="Toggle sound">Sound: On</button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section id="stage">
+      <canvas id="game" width="1000" height="700"></canvas>
+
+      <div id="emWarn" class="em-warn hidden">&#9888; EMERGENCY VEHICLE APPROACHING &mdash; <span id="emWarnDir"></span></div>
+      <div id="hint" class="hint hidden"></div>
+      <div id="toasts"></div>
+
+      <!-- MAIN MENU -->
+      <div id="menu" class="overlay">
+        <div class="card wide">
+          <h2 class="title-big">TRAFFIC CONTROL</h2>
+          <p class="gid-line">G0279 &bull; Simulation &bull; Medium difficulty</p>
+          <p class="desc">You are the traffic engineer of a busy four-way intersection. Switch the signals, keep vehicles flowing,
+            clear emergency vehicles and prevent accidents before the clock runs out.</p>
+          <div class="menu-actions">
+            <button id="btnStart" class="btn primary big">Start Game</button>
+            <button id="btnLvl2" class="btn big" disabled>Level 2 &#128274;</button>
+          </div>
+          <div class="controls-grid">
+            <div><kbd>SPACE</kbd> Switch signal phase</div>
+            <div><kbd>1</kbd> North-South green</div>
+            <div><kbd>2</kbd> East-West green</div>
+            <div><kbd>E</kbd> Emergency priority</div>
+            <div><kbd>P</kbd> Pause / resume</div>
+            <div><kbd>R</kbd> Restart level</div>
+            <div><kbd>ESC</kbd> Pause menu</div>
+            <div><kbd>Click</kbd> Signal lights / HUD buttons</div>
+          </div>
+          <div class="sound-row">
+            <label><input type="checkbox" id="chkSound" checked> Sound effects</label>
+            <label>Volume <input type="range" id="rngVol" min="0" max="100" value="60"></label>
+          </div>
+        </div>
+      </div>
+
+      <!-- LEVEL INTRO -->
+      <div id="intro" class="overlay hidden">
+        <div class="card">
+          <div class="kicker" id="introKicker">LEVEL 1</div>
+          <h2 id="introName">City Training Junction</h2>
+          <div class="diff" id="introDiff">Difficulty: Easy</div>
+          <p id="introObjective" class="desc"></p>
+          <h3>Objectives</h3>
+          <ul id="introGoals"></ul>
+          <h3>Special challenges</h3>
+          <ul id="introChallenges"></ul>
+          <button id="btnStartLevel" class="btn primary big">Start Level</button>
+        </div>
+      </div>
+
+      <!-- PAUSED -->
+      <div id="paused" class="overlay hidden">
+        <div class="card">
+          <h2>Paused</h2>
+          <p class="desc" id="pausedText">The simulation is frozen. Press <kbd>P</kbd> to resume.</p>
+          <div class="menu-actions col">
+            <button id="btnResume" class="btn primary big">Resume</button>
+            <button id="btnPRestart" class="btn big">Restart Level</button>
+            <button id="btnPRestartAll" class="btn big">Restart Entire Game</button>
+            <button id="btnPMenu" class="btn big">Main Menu</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- LEVEL COMPLETE -->
+      <div id="complete" class="overlay hidden">
+        <div class="card">
+          <div class="kicker good">LEVEL COMPLETED</div>
+          <h2 id="compName">Level 1 Complete</h2>
+          <table class="stats" id="compStats"></table>
+          <button id="btnNext" class="btn primary big">Continue to Next Level</button>
+        </div>
+      </div>
+
+      <!-- GAME OVER -->
+      <div id="gameover" class="overlay hidden">
+        <div class="card">
+          <div class="kicker bad">GAME OVER</div>
+          <h2 id="goReason">Level failed</h2>
+          <table class="stats" id="goStats"></table>
+          <div class="menu-actions">
+            <button id="btnGoRestart" class="btn primary big">Restart Level</button>
+            <button id="btnGoMenu" class="btn big">Main Menu</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- FINAL VICTORY -->
+      <div id="victory" class="overlay hidden">
+        <div class="card wide gold">
+          <div class="kicker good">CHAMPIONSHIP</div>
+          <h2 class="title-big">TRAFFIC MASTER</h2>
+          <p class="desc">Both junctions cleared. The city moves because of you.</p>
+          <table class="stats" id="vicStats"></table>
+          <div class="menu-actions">
+            <button id="btnVicAgain" class="btn primary big">Play Again</button>
+            <button id="btnVicMenu" class="btn big">Main Menu</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside id="panel">
+      <div class="panel-block">
+        <div class="stat-grid">
+          <div class="stat"><span class="k">Score</span><span class="v" id="score">0</span></div>
+          <div class="stat"><span class="k">Time</span><span class="v" id="timer">0:00</span></div>
+          <div class="stat"><span class="k">Vehicles passed</span><span class="v"><span id="passed">0</span><small> / <span id="target">0</span></small></span></div>
+          <div class="stat"><span class="k">Waiting</span><span class="v" id="waiting">0</span></div>
+          <div class="stat"><span class="k">Accidents</span><span class="v"><span id="accidents">0</span><small> / <span id="accLimit">3</span></small></span></div>
+          <div class="stat"><span class="k">Efficiency</span><span class="v" id="eff">100%</span></div>
+        </div>
+        <div class="bar"><div id="effBar"></div></div>
+      </div>
+
+      <div class="panel-block">
+        <h3>Signals</h3>
+        <div class="signals">
+          <button id="sigNS" class="sig" title="Give North-South green (1)">
+            <span class="lamps"><i class="r"></i><i class="y"></i><i class="g"></i></span>
+            <span class="sig-txt"><b>North-South</b><em id="nsState">RED</em></span>
+          </button>
+          <button id="sigEW" class="sig" title="Give East-West green (2)">
+            <span class="lamps"><i class="r"></i><i class="y"></i><i class="g"></i></span>
+            <span class="sig-txt"><b>East-West</b><em id="ewState">RED</em></span>
+          </button>
+        </div>
+        <div class="status-line">Active phase: <b id="phaseName">North-South</b></div>
+        <div class="status-line" id="sigStatus">Signal status: GREEN</div>
+        <div class="status-line">Auto-change: <b id="countdown">&mdash;</b></div>
+        <button id="btnSwitch" class="btn primary block">Switch Phase <kbd>SPACE</kbd></button>
+        <button id="btnEmergency" class="btn danger block">Emergency Priority <kbd>E</kbd></button>
+      </div>
+
+      <div class="panel-block">
+        <h3>Objectives</h3>
+        <ul id="goalList" class="goals"></ul>
+      </div>
+
+      <div class="panel-block small-help">
+        <h3>Controls</h3>
+        <div class="keys">
+          <span><kbd>SPACE</kbd> switch</span><span><kbd>1</kbd> N-S</span><span><kbd>2</kbd> E-W</span>
+          <span><kbd>E</kbd> emergency</span><span><kbd>P</kbd> pause</span><span><kbd>R</kbd> restart</span>
+          <span><kbd>ESC</kbd> menu</span><span>Mouse: click lights</span>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+<script src="script.js"></script>
+</body>
+</html>
